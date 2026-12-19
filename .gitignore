@@ -1,0 +1,9 @@
+/.archive/
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+/database/
+/data/demo/
+.coverage
+.pytest_cache/

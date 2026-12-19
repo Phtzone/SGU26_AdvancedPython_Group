@@ -1,0 +1,12 @@
+[theme]
+base = "light"
+primaryColor = "#087F76"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F0F5F7"
+textColor = "#102D42"
+font = "sans serif"
+
+[server]
+headless = true
+port = 8501
+address = "127.0.0.1"

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CreditSeg Analytics • Python nâng cao</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#081e31;color:#102d42;font:clamp(14px,min(2vw,3.55vh),40px)/1.45 Arial,sans-serif;display:grid;min-height:100vh;place-items:center}
+section {width:min(100vw,177.78vh);aspect-ratio:16/9;padding:5% 7%;background:#f5f9fa;display:none;flex-direction:column;justify-content:center}
+section.active {display:flex}
+section:first-of-type {background:#103249;color:white}
+h1,h2,p {margin:0 0 .75em}
+h1 {font-size:3em;line-height:1.1;letter-spacing:-.04em}
+h2 {font-size:1.78em;line-height:1.15;letter-spacing:-.035em}
+strong {color:#007369}
+small {font-size:.74em;color:#536879;margin-top:1.35em}
+section:first-of-type small {color:#8fe3ce;margin:0 0 1em}
+table {border-collapse:collapse;font-size:.93em;margin:.4em 0}
+td,th {text-align:right;padding:.42em .6em;border-bottom:1px solid #bccfd5}
+td:first-child,th:first-child {text-align:left}
+th {background:#11384a;color:white}
+b {color:#00665d}
+nav {position:fixed;right:2vw;bottom:2vh;display:flex;align-items:center;gap:1em;background:#103249;color:white;padding:.3em .65em;font-size:16px}
+button {cursor:pointer;background:none;border:0;color:white;font-size:24px}
+@media(max-width:720px) and (orientation:landscape){
+ body{font-size:min(1.95vw,3.45vh)}nav,button{font-size:1.8vw}
+}
+@media(orientation:portrait){
+ body{font-size:3.6vw}section{aspect-ratio:auto;min-height:85vh;padding:6% 6% 76px}h1{font-size:2.45em}
+}
+@media print {
+ @page {size:landscape;margin:0}
+ body {display:block;font-size:2vw;background:white}
+ section,section.active {display:flex;width:100vw;height:100vh;break-after:page;print-color-adjust:exact}
+ nav {display:none}
+}
+</style>
+<section class="active">
+<small>Đồ án Python nâng cao</small>
+<h1>CreditSeg Analytics</h1>
+<p>Theo dõi biến động phân khúc khách hàng thẻ tín dụng</p>
+</section>
+<section>
+<h2>Khách hàng nào đã chuyển nhóm?</h2>
+<p>Hai tháng có thể có cùng số khách hàng trong một nhóm dù nhiều người đã chuyển sang nhóm khác.</p>
+<p>CreditSeg ghép mã khách hàng giữa hai tháng để phân biệt người đổi nhóm với người chỉ xuất hiện trong một kỳ.</p>
+<small>Bộ dữ liệu gốc có một kỳ. Nhóm tạo thêm hai kỳ mô phỏng để kiểm tra chức năng này.</small>
+</section>
+<section>
+<h2>Kiểm tra dữ liệu trước khi phân cụm</h2>
+<p>Trong 8.950 hồ sơ mẫu, mỗi mã chỉ xuất hiện một lần. Hai trường có giá trị thiếu.</p>
+<table><tr><th>Trường dữ liệu</th><th>Số ô trống</th><th>Cách xử lý khi dự đoán</th></tr>
+<tr><td>Thanh toán tối thiểu</td><td>313</td><td>5 láng giềng gần nhất</td></tr>
+<tr><td>Hạn mức tín dụng</td><td>1</td><td>Trung vị khi huấn luyện</td></tr></table>
+<p>Ứng dụng chặn mã trùng và chỉ ra dòng có giá trị sai kiểu để người dùng sửa tệp.</p>
+<small>Nguồn dữ liệu từ Credit Card Dataset for Clustering trên Kaggle</small>
+</section>
+<section>
+<h2>Thiết kế hướng đối tượng trong Python</h2>
+<table><tr><th>Thành phần</th><th>Trách nhiệm</th></tr>
+<tr><td>DataValidator</td><td>Kiểm tra 18 cột và báo lỗi đầu vào</td></tr>
+<tr><td>AnalysisService</td><td>Gọi mô hình K-Means và gán tên nhóm</td></tr>
+<tr><td>ComparisonService</td><td>Ghép mã và lập ma trận chuyển nhóm</td></tr>
+<tr><td>ReportExporter</td><td>Định nghĩa phương thức xuất chung cho CSV và Excel</td></tr></table>
+<p>Nhóm có thể kiểm thử từng phần nghiệp vụ độc lập với giao diện Streamlit.</p>
+</section>
+<section>
+<h2>Mỗi lần lưu là một giao dịch SQLite</h2>
+<p>SQLite lưu thông tin kỳ phân tích, kết quả từng khách hàng, thống kê nhóm và báo cáo chất lượng trong cùng giao dịch.</p>
+<p>Nếu có lỗi khi ghi một dòng, <strong>SQLite hoàn tác cả lần lưu</strong>. Người dùng có thể sửa dữ liệu rồi thử lại.</p>
+<p>Ứng dụng chỉ ghép hai kỳ cùng phiên bản mô hình để các nhãn cụm có cùng ý nghĩa.</p>
+</section>
+<section>
+<h2>7,08% khách hàng chung chuyển nhóm</h2>
+<p>Trong mô phỏng tháng 1 và tháng 2/2026, 602 trong 8.503 mã chung đổi nhóm. Các ô in đậm là 7.901 mã giữ nhóm.</p>
+<table><tr><th>Tháng 1 theo hàng</th><th>C0</th><th>C1</th><th>C2</th><th>C3</th></tr>
+<tr><td>C0 Chi tiêu cao</td><td><b>1.886</b></td><td>81</td><td>35</td><td>76</td></tr>
+<tr><td>C1 Thường xuyên</td><td>38</td><td><b>1.380</b></td><td>94</td><td>5</td></tr>
+<tr><td>C2 Ứng tiền mặt</td><td>31</td><td>75</td><td><b>2.380</b></td><td>14</td></tr>
+<tr><td>C3 Trả góp</td><td>87</td><td>17</td><td>49</td><td><b>2.255</b></td></tr></table>
+<small>Cột thể hiện tháng 2. Phép tính loại riêng 447 mã mới và 447 mã vắng ở kỳ sau.</small>
+</section>
+<section>
+<h2>Khách hàng C10039 chuyển từ C2 sang C1</h2>
+<p>Trong kịch bản mô phỏng, khách hàng này ứng tiền ít hơn và tăng chi tiêu mua sắm.</p>
+<table><tr><th>Chỉ số</th><th>Tháng 1/2026</th><th>Tháng 2/2026</th></tr>
+<tr><td>Ứng tiền mặt</td><td>2.925,70</td><td>1.105,68</td></tr>
+<tr><td>Mua sắm</td><td>204,00</td><td>416,51</td></tr>
+<tr><td>Dư nợ</td><td>6.269,42</td><td>8.296,79</td></tr></table>
+<small>Đơn vị tiền theo tệp mẫu. Kịch bản sử dụng tham số random_seed bằng 42.</small>
+</section>
+<section>
+<h2>Kiểm chứng kết quả sau khi nâng cấp</h2>
+<p><strong>8.950 trên 8.950 nhãn</strong> khớp với lần chạy đối chiếu trước khi nhóm tổ chức lại mã nguồn.</p>
+<p>Pytest kiểm tra cả trường hợp không có mã chung, giao dịch bị gián đoạn và việc mở lại lịch sử sau khi đóng kết nối.</p>
+<p>Để đánh giá biến động thực tế, nhóm cần dữ liệu nhiều kỳ từ cùng một tập khách hàng.</p>
+</section>
+<nav><button aria-label="Trang trước">←</button><span></span><button aria-label="Trang sau">→</button></nav>
+<script>
+const slides = [...document.querySelectorAll("section")];
+let index = 0;
+function show(next) {
+  index = Math.max(0, Math.min(slides.length - 1, next));
+  slides.forEach((slide, i) => slide.classList.toggle("active", i === index));
+  document.querySelector("nav span").textContent = (index + 1) + " / " + slides.length;
+}
+const buttons = document.querySelectorAll("button");
+buttons[0].onclick = () => show(index - 1);
+buttons[1].onclick = () => show(index + 1);
+document.onkeydown = event => {
+  if (event.key === "ArrowRight") show(index + 1);
+  if (event.key === "ArrowLeft") show(index - 1);
+};
+show(0);
+</script>
+</html>
