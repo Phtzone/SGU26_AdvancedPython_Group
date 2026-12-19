@@ -22,6 +22,7 @@ class Quality:
     missing: int
     duplicates: int
     warnings: list[str]
+    source: str = "Chưa ghi nhận nguồn"
 
 
 @dataclass

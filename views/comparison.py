@@ -3,6 +3,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.services import ComparisonService
+from src.services.behavior import BehaviorMetrics, TransitionAnalyzer
+from src.services.campaigns import RecommendationEngine
+from src.ui import rule_selector
 from src.ui import COLORS, GROUPS, comparison_tables, downloads, repository, select_run
 
 st.title("So sánh hai kỳ")
@@ -48,9 +51,31 @@ if rate is not None:
     sankey = go.Sankey(node=dict(label=labels, color=COLORS * 2, pad=24),
                        link=dict(source=source, target=target, value=value))
     flow.plotly_chart(go.Figure(sankey), use_container_width=True)
-    heat.plotly_chart(px.imshow(matrix.to_numpy(), x=GROUPS, y=GROUPS, text_auto=True,
+    rates = TransitionAnalyzer.rates(matrix)
+    heat.plotly_chart(px.imshow(rates.to_numpy(), x=GROUPS, y=GROUPS, text_auto=".1f",
+                                zmin=0, zmax=100, title="Tỷ lệ theo hàng (%)",
                                 labels={"x": "Kỳ B", "y": "Kỳ A"}, color_continuous_scale="Teal"),
                       use_container_width=True)
+    st.subheader("Phân tích từng hướng chuyển")
+    flows = TransitionAnalyzer.flows(before.rows, after.rows)
+    st.caption("Mỗi hàng dùng số mã chung của nhóm xuất phát làm mẫu số. Các cột chỉ số là "
+               "trung vị thay đổi B − A. Ba thay đổi lớn nhất xếp theo trị tuyệt đối sau khi "
+               "chia cho độ lệch chuẩn tham chiếu, hiển thị theo đơn vị gốc.")
+    st.dataframe(flows.round(4), hide_index=True, use_container_width=True)
+    choices = [(int(i), int(j)) for i, j in zip(flows.A, flows.B)]
+    origin, target_group = st.selectbox("Luồng cần xem", choices,
+        format_func=lambda pair: f"C{pair[0]} → C{pair[1]}")
+    focus = pairs[(pairs.Cluster_A == origin) & (pairs.Cluster_B == target_group)]
+    st.write(f"**{len(focus):,} khách hàng** · {rates.loc[origin, target_group]:.2f}% nhóm xuất phát")
+    st.dataframe(focus, hide_index=True, use_container_width=True)
+    _, thresholds = rule_selector(db)
+    data = BehaviorMetrics.compute(after.rows, before.rows).loc[focus.CUST_ID]
+    matches = RecommendationEngine(thresholds).recommend(data)
+    st.caption("Đề xuất theo hai kỳ đã chọn. R08 cần ba kỳ và được xét tại trang Chiến lược Marketing.")
+    if matches.empty:
+        st.info("Không có khách hàng phù hợp các luật trong luồng này.")
+    else:
+        st.dataframe(matches, hide_index=True, use_container_width=True)
 else:
     st.info("Hai kỳ không có khách hàng chung.")
 status = st.selectbox("Lọc khách hàng", ["Tất cả", "Chuyển nhóm", "Giữ nhóm", "Mới", "Vắng ở kỳ sau"])

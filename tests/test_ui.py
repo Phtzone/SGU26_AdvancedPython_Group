@@ -15,14 +15,24 @@ def test_workflow(tmp_path, monkeypatch):
     app.button[1].click().run()
     app.run()
     assert len(db.list_runs()) == 1
+    # Standalone AppTest views have no navigation registry for cross-page links.
+    monkeypatch.setattr("streamlit.page_link", lambda *args, **kwargs: None)
+    dashboard = AppTest.from_file("views/dashboard.py", default_timeout=40).run()
+    assert not dashboard.exception
+    assert "Phân bố chi tiêu" in dashboard.subheader.values
+    dashboard.selectbox[1].select_index(1).run()
+    assert not dashboard.exception and dashboard.dataframe[-1].value.Cluster.nunique() == 1
     app.date_input[0].set_value(app.date_input[0].value.replace(month=2)).run()
     app.button[0].click().run()
     app.button[1].click().run()
     assert len(db.list_runs()) == 2
-    for page in ["app.py", "views/comparison.py", "views/history.py", "views/customers.py"]:
+    for page in ["views/dashboard.py", "views/comparison.py", "views/history.py", "views/customers.py"]:
         app = AppTest.from_file(page, default_timeout=40).run()
         assert not app.exception and not app.error
-        assert app.title
+        if page == "views/dashboard.py":
+            assert "Tỷ trọng khách hàng qua các kỳ" in app.subheader.values
+        else:
+            assert app.title
     app.text_input[0].input("C10001").run()
     assert not app.exception and len(app.dataframe) >= 2
     history = AppTest.from_file("views/history.py", default_timeout=40).run()

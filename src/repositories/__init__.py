@@ -30,6 +30,10 @@ class SQLiteAnalysisRepository(AnalysisRepository):
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as db:
             db.executescript("""
+                CREATE TABLE IF NOT EXISTS rule_versions(
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    settings TEXT UNIQUE NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
                 CREATE TABLE IF NOT EXISTS analyses(
                     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, period TEXT,
                     model_version TEXT, total_customers INTEGER,
@@ -51,6 +55,17 @@ class SQLiteAnalysisRepository(AnalysisRepository):
                     missing_count INTEGER, duplicate_count INTEGER, report_json TEXT
                 );
             """)
+
+    def rule_versions(self):
+        with self.connection() as db:
+            return {row["id"]: json.loads(row["settings"])
+                    for row in db.execute("SELECT * FROM rule_versions ORDER BY id DESC")}
+
+    def save_rules(self, thresholds):
+        settings = json.dumps(thresholds, sort_keys=True, allow_nan=False)
+        with self.connection() as db:
+            db.execute("INSERT OR IGNORE INTO rule_versions(settings) VALUES (?)", (settings,))
+            return db.execute("SELECT id FROM rule_versions WHERE settings=?", (settings,)).fetchone()[0]
 
     @contextmanager
     def connection(self):

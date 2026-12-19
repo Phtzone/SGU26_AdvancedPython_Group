@@ -20,8 +20,10 @@ Mở [CreditSeg trên máy](http://127.0.0.1:8501). Mô hình trong `artifacts/`
 1. Trong **Phân tích mới**, chọn dữ liệu mẫu, giữ tháng 01/2026, bấm **Phân tích** rồi **Lưu vào lịch sử**.
 2. Lặp lại với **Mô phỏng · 2026-02**. Script trên cũng tạo kỳ 03/2026. Các tháng minh họa do nhóm gán cho dữ liệu.
 3. Mở **So sánh hai kỳ**, lọc **Chuyển nhóm** rồi tra mã `C10039` trong **Hồ sơ khách hàng**.
-4. Chọn **Tạo báo cáo Excel** rồi **Tải Excel** để nhận nhiều trang kết quả. CSV chứa toàn bộ bảng chính của lần phân tích hoặc đối chiếu.
-5. Mở lại **Lịch sử** sau khi khởi động lại. Dữ liệu và nhật ký nằm trong `database/`, Git bỏ qua thư mục này và `data/demo/`.
+4. Xem **Phân tích chuyên sâu** để đối chiếu trung vị, tỷ trọng chi tiêu, biểu đồ radar, phân phối, Pareto, tương quan và PCA.
+5. Mở **Chiến lược Marketing**, chọn kỳ, xem điều kiện áp dụng và thử lưu bộ ngưỡng mới. Chọn lại V0 để dùng ngưỡng mặc định. Lưu thêm kỳ tháng 3 để xét luật giảm chi tiêu trong hai tháng liên tiếp.
+6. Trong **Trung tâm báo cáo**, chọn kỳ và phiên bản luật. CSV chứa bảng đang xem. Chọn **Tạo báo cáo Excel** rồi **Tải Excel** để nhận tất cả bảng, gồm điểm hành vi và danh sách đề xuất.
+7. Mở lại **Lịch sử** sau khi khởi động lại. Dữ liệu và nhật ký nằm trong `database/`, Git bỏ qua thư mục này và `data/demo/`.
 
 Dữ liệu tự tải lên cần đúng 18 cột của [CSV mẫu](data/raw/CC%20GENERAL.csv), mã khách hàng duy nhất và mã hóa UTF-8. Có thể để trống `MINIMUM_PAYMENTS` và `CREDIT_LIMIT`. Mô hình điền các giá trị này khi dự đoán. Bảng kết quả giữ các ô trống ban đầu.
 
@@ -29,7 +31,7 @@ Dữ liệu tự tải lên cần đúng 18 cột của [CSV mẫu](data/raw/CC%
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest -q --cov=src --cov-fail-under=80
+.\.venv\Scripts\python.exe -m pytest -q --cov=src --cov-fail-under=85
 ```
 
 Xem [báo cáo kỹ thuật và UML](docs/report.md) và [slide trình bày ngoại tuyến](docs/slides.html).

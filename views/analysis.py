@@ -53,6 +53,7 @@ try:
 except ValidationError as error:
     st.error(str(error))
     st.stop()
+quality.source = "Mô phỏng" if demo else ("CSV tải lên" if choice == "Tải lên" else "Mẫu gốc")
 st.subheader("Chất lượng dữ liệu")
 for col, label, number in zip(st.columns(3), ["Khách hàng", "Ô cần điền khi dự đoán", "Mã trùng"],
                               [len(frame), quality.missing, quality.duplicates]):
@@ -64,7 +65,7 @@ with st.expander("Xem trước dữ liệu và số ô trống theo cột"):
     st.write(frame.isna().sum().loc[lambda x: x > 0].to_dict())
 
 version = MODEL.stat().st_mtime_ns
-signature = (fingerprint, name, period, version)
+signature = (fingerprint, name, period, version, quality.source)
 state = st.session_state
 if st.button("Phân tích", type="primary", disabled=not name.strip()):
     with st.spinner("Đang phân khúc khách hàng…"):

@@ -22,9 +22,12 @@ st.sidebar.caption("Phân khúc khách hàng thẻ tín dụng")
 page = st.navigation([
     st.Page("views/dashboard.py", title="Tổng quan", icon=":material/dashboard:"),
     st.Page("views/analysis.py", title="Phân tích mới", icon=":material/add_chart:"),
+    st.Page("views/insights.py", title="Phân tích chuyên sâu", icon=":material/analytics:"),
+    st.Page("views/marketing.py", title="Chiến lược Marketing", icon=":material/campaign:"),
     st.Page("views/history.py", title="Lịch sử", icon=":material/history:"),
     st.Page("views/comparison.py", title="So sánh hai kỳ", icon=":material/compare_arrows:"),
     st.Page("views/customers.py", title="Hồ sơ khách hàng", icon=":material/person_search:"),
+    st.Page("views/reports.py", title="Trung tâm báo cáo", icon=":material/description:"),
 ])
 try:
     page.run()

@@ -2,6 +2,8 @@ from abc import ABC, abstractmethod
 from io import BytesIO
 
 import pandas as pd
+from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
 
 
 class ReportExporter(ABC):
@@ -15,13 +17,24 @@ class CSVExporter(ReportExporter):
 
 
 class ExcelExporter(ReportExporter):
+    @staticmethod
+    def cell(sheet, value):
+        if pd.isna(value):
+            return None
+        if isinstance(value, str):
+            cell = WriteOnlyCell(sheet, value=value)
+            cell.data_type = "s"
+            return cell
+        return value
+
     def export(self, tables):
         output = BytesIO()
-        with pd.ExcelWriter(output, engine="openpyxl") as writer:
-            for name, frame in tables.items():
-                frame.to_excel(writer, sheet_name=name, index=False, freeze_panes=(1, 1))
-                for row in writer.sheets[name].iter_rows():
-                    for cell in row:
-                        if cell.data_type == "f":
-                            cell.data_type = "s"
+        workbook = Workbook(write_only=True)
+        for name, frame in tables.items():
+            sheet = workbook.create_sheet(name)
+            sheet.freeze_panes = "B2"
+            sheet.append([str(column) for column in frame.columns])
+            for row in frame.itertuples(index=False, name=None):
+                sheet.append([self.cell(sheet, value) for value in row])
+        workbook.save(output)
         return output.getvalue()
