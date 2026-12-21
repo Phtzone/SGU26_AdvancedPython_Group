@@ -6,6 +6,7 @@ from src.models import CustomerStatus
 from src.services import ComparisonService
 from src.services.behavior import BehaviorMetrics, TransitionAnalyzer
 from src.services.campaigns import RecommendationEngine
+from src.theme import PALETTE
 from src.ui import COLORS, GROUPS, comparison_tables, downloads, repository, rule_selector, select_run
 
 st.title("So sánh hai kỳ")
@@ -48,7 +49,7 @@ st.subheader("Biến động phân khúc")
 shares = comparison.shares.assign(Nhóm=GROUPS)
 left, right = st.columns(2)
 left.plotly_chart(px.bar(shares, x="Nhóm", y=["A (%)", "B (%)"], barmode="group",
-                         color_discrete_sequence=["#93B6D6", "#007E77"],
+                         color_discrete_sequence=list(PALETTE.period_compare),
                          labels={"value": "Tỷ trọng (%)", "variable": "Kỳ"}), use_container_width=True)
 right.dataframe(shares.round(2), hide_index=True, use_container_width=True)
 if rate is not None:

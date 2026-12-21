@@ -119,8 +119,8 @@ with tab_audience:
           <h2>{count:,} khách đạt điều kiện mua lại</h2>
           <div class="stack"><i style="width:{100 * (count - outside) / count}%"></i></div>
           <div class="duo">
-            <div><strong style="color:#007368">{count - outside:,} khách</strong>{escape(GROUPS[1])}</div>
-            <div><strong style="color:#365fa9">{outside:,} khách</strong>Các phân khúc khác</div>
+            <div><strong style="color:var(--teal)">{count - outside:,} khách</strong>{escape(GROUPS[1])}</div>
+            <div><strong style="color:var(--info)">{outside:,} khách</strong>Các phân khúc khác</div>
           </div>
           <div class="note">Chỉ chọn nhóm mua sắm không thường xuyên sẽ bỏ sót <b>{ratio}</b> số khách đạt điều kiện.</div>
         </div></div>
@@ -186,10 +186,10 @@ with tab_experiment:
         <h2>Thử lời nhắc thanh toán hóa đơn</h2>
         <div class="muted">{count:,} hồ sơ cần xác minh · Chia ngẫu nhiên vào ngày bắt đầu</div>
         <div class="duo" style="margin-top:20px">
-          <div class="panel" style="background:#eff4fa">
+          <div class="panel" style="background:var(--info-soft)">
             <strong>A · Đối chứng</strong>Giữ nguyên chăm sóc thường lệ. Không gửi lời nhắc mới.
           </div>
-          <div class="panel" style="background:#e4f6f1">
+          <div class="panel" style="background:var(--teal-soft)">
             <strong>B · Nhắc qua ứng dụng</strong>“Khi cần trả tiền điện hoặc nước, bạn có thể chọn thẻ trong mục Thanh toán hóa đơn.”
           </div>
         </div>

@@ -5,6 +5,7 @@ from src.briefing_ui import GOALS, decision_panel, experiment_notes, report_styl
 from src.services.behavior import GROUPS, SEGMENT_PLANS
 from src.services.briefing import number, percent
 from src.services.campaigns import RULES, CampaignAnalyzer, RecommendationEngine, campaign_data, periods
+from src.theme import PALETTE
 from src.ui import COLORS, downloads, repository, rule_editor, rule_selector, select_run
 
 
@@ -12,8 +13,8 @@ def campaign_chart(summary):
     ranked = summary.sort_values("Ưu tiên", ascending=True)
     figure = go.Figure()
     for title, counts, color in [
-        ("Ưu tiên", ranked["Ưu tiên"], "#087F76"),
-        ("Ưu tiên chiến dịch khác", ranked["Đủ điều kiện"] - ranked["Ưu tiên"], "#C9E3E1"),
+        ("Ưu tiên", ranked["Ưu tiên"], PALETTE.campaign_stack[0]),
+        ("Ưu tiên chiến dịch khác", ranked["Đủ điều kiện"] - ranked["Ưu tiên"], PALETTE.campaign_stack[1]),
     ]:
         figure.add_bar(
             y=ranked["Chiến dịch"], x=counts, name=title, orientation="h",
@@ -56,7 +57,7 @@ def audience_chart(audience):
         plot_bgcolor="rgba(0,0,0,0)",
         paper_bgcolor="rgba(0,0,0,0)",
         xaxis=dict(range=[0, max_val * 1.32], visible=False, fixedrange=True),
-        yaxis=dict(fixedrange=True, tickfont=dict(size=12, color="#15344a")),
+        yaxis=dict(fixedrange=True, tickfont=dict(size=12, color=PALETTE.text_primary)),
     )
     st.plotly_chart(figure, use_container_width=True, config={"displayModeBar": False})
     st.caption(f"Tổng đối tượng ưu tiên: {len(audience):,} khách hàng (trục gốc bằng 0).")
@@ -152,7 +153,7 @@ with strategies:
         st.subheader("Khách hàng ưu tiên theo phân khúc")
         matrix = go.Figure(go.Heatmap(
             x=[f"C{i}" for i in segments], y=mix.index, z=mix.values,
-            texttemplate="%{z:,}", colorscale=["#F0F6F6", "#087F76"], zmin=0,
+            texttemplate="%{z:,}", colorscale=list(PALETTE.heatmap_scale), zmin=0,
             showscale=False, xgap=3, ygap=3,
             hovertemplate="%{x} · %{y}<br>%{z:,} khách hàng<extra></extra>",
         ))

@@ -15,8 +15,9 @@ from src.models import METRICS, ROOT, Analysis, ExportFormat
 from src.repositories import AnalysisRepository, SQLiteAnalysisRepository
 from src.services.behavior import GROUPS, RATIOS, WEIGHTS
 from src.services.campaigns import DEFAULTS, RULES, ThresholdRule
+from src.theme import SEGMENT_COLORS
 
-COLORS: list[str] = ["#007E77", "#3869B1", "#E08335", "#9958AF"]
+COLORS: list[str] = SEGMENT_COLORS
 
 # Re-export pure table builders for views
 tables_for = analysis_tables

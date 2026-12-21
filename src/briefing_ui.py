@@ -9,6 +9,7 @@ import streamlit as st
 
 from src.services.briefing import campaign_brief, number, percent, spending_summary
 from src.services.campaigns import DEFAULT_REGISTRY
+from src.theme import PALETTE
 
 GOALS: dict[str, str] = DEFAULT_REGISTRY.goals()
 
@@ -18,22 +19,22 @@ def report_style() -> None:
     <style>
     [data-testid="stMainBlockContainer"] {padding-top:4rem}
     .report-finding {font-size:clamp(22px,2.05vw,32px);line-height:1.24;font-weight:730;
-      color:#11314a;letter-spacing:-.025em;margin:0 0 8px}
-    .report-detail {color:#385769;font-size:16px;line-height:1.5}
-    .report-table {width:100%;table-layout:fixed;border-collapse:collapse;color:#15344a;font-size:15px}
+      color:var(--text-primary);letter-spacing:-.025em;margin:0 0 8px}
+    .report-detail {color:var(--text-secondary);font-size:16px;line-height:1.5}
+    .report-table {width:100%;table-layout:fixed;border-collapse:collapse;color:var(--text-primary);font-size:15px}
     .report-table td,.report-table th {text-align:left!important;vertical-align:middle;
-      padding:13px 7px!important;border:0!important;border-bottom:1px solid #e2e9ee!important}
-    .report-table th {font-size:14px;color:#496174;font-weight:600}
+      padding:13px 7px!important;border:0!important;border-bottom:1px solid var(--border)!important}
+    .report-table th {font-size:14px;color:var(--text-secondary);font-weight:600}
     .report-table td:first-child,.report-table th:first-child {width:34%;padding-left:0!important}
-    .report-table tr.focus td {background:#eef8f6;font-weight:650}
-    .report-table .track {height:9px;border-radius:2px;background:#e5edf1;margin-top:5px}
-    .report-table .track div {height:100%;border-radius:2px}
-    .decision {background:#10354a;color:#fff;padding:22px 24px;border-radius:14px;
+    .report-table tr.focus td {background:var(--teal-soft);font-weight:650}
+    .report-table .track {height:9px;border-radius:3px;background:var(--track);margin-top:5px}
+    .report-table .track div {height:100%;border-radius:3px}
+    .decision {background:var(--navy);color:#FFFFFF;padding:22px 24px;border-radius:14px;
       font-size:15px;line-height:1.48}
-    .decision strong {display:block;font-size:23px;line-height:1.26;margin:6px 0 10px;color:white}
-    .decision .label {color:#95ead5;font-weight:650;font-size:14px}
-    .decision .step {margin-top:14px;border-top:1px solid #416173;padding-top:12px}
-    .decision .step span {display:block;color:#95ead5;font-weight:650;margin-bottom:3px}
+    .decision strong {display:block;font-size:23px;line-height:1.26;margin:6px 0 10px;color:#FFFFFF}
+    .decision .label {color:var(--teal-mint);font-weight:650;font-size:14px}
+    .decision .step {margin-top:14px;border-top:1px solid var(--navy-border);padding-top:12px}
+    .decision .step span {display:block;color:var(--teal-mint);font-weight:650;margin-bottom:3px}
     @media(max-width:680px){.report-table{font-size:14px}.decision{padding:18px}}
     </style>
     """)
@@ -50,7 +51,7 @@ def contribution_chart(profile: pd.DataFrame, group: int | None) -> None:
     for _, row in profile.sort_values("Đóng góp chi tiêu (%)", ascending=False).iterrows():
         style = ' class="focus"' if row.Cluster == group else ""
         cells = [f"<td>{escape(str(row['Nhóm']))}</td>"]
-        for field, color in [("Tỷ trọng (%)", "#3869B1"), ("Đóng góp chi tiêu (%)", "#087F76")]:
+        for field, color in [("Tỷ trọng (%)", PALETTE.info), ("Đóng góp chi tiêu (%)", PALETTE.teal)]:
             value = row[field]
             if value != value:
                 cells.append("<td>—</td>")

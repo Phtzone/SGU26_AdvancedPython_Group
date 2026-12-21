@@ -19,6 +19,7 @@ from src.models import METRICS
 from src.services.behavior import SegmentProfiler
 from src.services.briefing import number, percent
 from src.services.campaigns import DEFAULTS, RecommendationEngine, campaign_data, periods
+from src.theme import PALETTE
 from src.ui import COLORS, GROUPS, repository, select_run
 
 
@@ -40,8 +41,7 @@ def show_plain_summary(data: pd.DataFrame, rows: pd.DataFrame, profile: pd.DataF
     under_rate = percent(under_min / len(valid_pay)) if len(valid_pay) else "—"
     scope_text = f"nhóm {GROUPS[group]}" if group is not None else f"toàn bộ {number(len(data))} khách hàng"
     st.html(
-        f'<div style="background:#eef7f6;border-left:4px solid #087f76;border-radius:10px;'
-        f'padding:13px 16px;margin:4px 0 14px;color:#102d42;font-size:15px;line-height:1.5">'
+        f'<div class="bank-summary">'
         f"<strong>Tóm tắt nhanh:</strong> Trong {escape(scope_text)}, nhóm <b>{escape(top_name)}</b> "
         f"tạo ra <b>{top_spend}%</b> tổng doanh số mua sắm. Hiện có <b>{number(under_min)} khách hàng</b> "
         f"({escape(under_rate)} số người có dữ liệu sao kê) đang thanh toán thấp hơn mức tối thiểu và cần ưu tiên theo dõi."
@@ -122,11 +122,11 @@ def show_utilization_bands(rows: pd.DataFrame) -> None:
     high_risk = bands.iloc[-1]
     st.html(
         '<div class="bank-section-tag">MỨC ĐỘ AN TOÀN HẠN MỨC THẺ</div>'
-        f'<div style="font-size:19px;font-weight:720;color:#0f2940;margin-bottom:4px">'
+        f'<div style="font-size:19px;font-weight:720;color:var(--text-primary);margin-bottom:4px">'
         f"{number(int(high_risk['Số KH']))} khách hàng ({number(float(high_risk['Tỷ trọng (%)']), 1)}%) "
         f"đang dùng trên 80% hạn mức được cấp</div>"
     )
-    band_colors = ["#94A3B8", "#3869B1", "#D97706", "#C2410C"]
+    band_colors = list(PALETTE.risk_bands)
     fig = go.Figure(
         go.Bar(
             y=bands["Mức sử dụng"],
@@ -150,7 +150,7 @@ def show_utilization_bands(rows: pd.DataFrame) -> None:
         plot_bgcolor="rgba(0,0,0,0)",
         paper_bgcolor="rgba(0,0,0,0)",
         xaxis=dict(range=[0, max_pct * 1.38], visible=False, fixedrange=True),
-        yaxis=dict(autorange="reversed", fixedrange=True, tickfont=dict(size=13, color="#15344a")),
+        yaxis=dict(autorange="reversed", fixedrange=True, tickfont=dict(size=13, color=PALETTE.text_primary)),
         showlegend=False,
     )
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
@@ -168,7 +168,7 @@ def show_spending_vs_cash(rows: pd.DataFrame, data: pd.DataFrame, group: int | N
     scope_label = f"nhóm {GROUPS[group].lower()}" if group is not None else "toàn danh mục"
     st.html(
         '<div class="bank-section-tag">MUA SẮM QUẸT THẺ VS RÚT TIỀN MẶT</div>'
-        f'<div style="font-size:19px;font-weight:720;color:#0f2940;margin-bottom:4px">'
+        f'<div style="font-size:19px;font-weight:720;color:var(--text-primary);margin-bottom:4px">'
         f"Rút tiền mặt chiếm {percent(cash_share)} tổng giao dịch của {escape(scope_label)}</div>"
     )
     fig = go.Figure()
@@ -177,7 +177,7 @@ def show_spending_vs_cash(rows: pd.DataFrame, data: pd.DataFrame, group: int | N
         x=grouped["PURCHASES"],
         name="Mua sắm quẹt thẻ",
         orientation="h",
-        marker_color="#087F76",
+        marker_color=PALETTE.teal,
         text=[_compact_amount(float(v)) for v in grouped["PURCHASES"]],
         textposition="outside",
         cliponaxis=False,
@@ -188,7 +188,7 @@ def show_spending_vs_cash(rows: pd.DataFrame, data: pd.DataFrame, group: int | N
         x=grouped["CASH_ADVANCE"],
         name="Rút / ứng tiền mặt",
         orientation="h",
-        marker_color="#D97706",
+        marker_color=PALETTE.warning,
         text=[_compact_amount(float(v)) for v in grouped["CASH_ADVANCE"]],
         textposition="outside",
         cliponaxis=False,
@@ -203,7 +203,7 @@ def show_spending_vs_cash(rows: pd.DataFrame, data: pd.DataFrame, group: int | N
         paper_bgcolor="rgba(0,0,0,0)",
         legend=dict(orientation="h", y=1.18, yanchor="bottom", x=0, font=dict(size=12)),
         xaxis=dict(range=[0, max_val * 1.32], visible=False, fixedrange=True),
-        yaxis=dict(fixedrange=True, tickfont=dict(size=13, color="#15344a")),
+        yaxis=dict(fixedrange=True, tickfont=dict(size=13, color=PALETTE.text_primary)),
     )
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
     st.caption("Rút tiền mặt từ thẻ tín dụng thường chịu phí và lãi ngay lập tức, là tín hiệu cần theo dõi rủi ro.")
@@ -212,11 +212,11 @@ def show_spending_vs_cash(rows: pd.DataFrame, data: pd.DataFrame, group: int | N
 def show_behavior_signals(rows: pd.DataFrame) -> None:
     """Render semantic behavior and risk indicators (teal for activity, amber/rust for risk)."""
     indicators = [
-        ("Có phát sinh mua sắm", "PURCHASES", rows.PURCHASES > 0, "#087F76"),
-        ("Có mua hàng trả góp", "INSTALLMENTS_PURCHASES", rows.INSTALLMENTS_PURCHASES > 0, "#3869B1"),
-        ("Có rút / ứng tiền mặt", "CASH_ADVANCE", rows.CASH_ADVANCE > 0, "#D97706"),
-        ("Dùng trên 80% hạn mức", "Utilization", rows.Utilization > 0.8, "#C2410C"),
-        ("Thanh toán dưới mức tối thiểu", "PaymentRatio", rows.PaymentRatio < 1, "#C2410C"),
+        ("Có phát sinh mua sắm", "PURCHASES", rows.PURCHASES > 0, PALETTE.teal),
+        ("Có mua hàng trả góp", "INSTALLMENTS_PURCHASES", rows.INSTALLMENTS_PURCHASES > 0, PALETTE.info),
+        ("Có rút / ứng tiền mặt", "CASH_ADVANCE", rows.CASH_ADVANCE > 0, PALETTE.warning),
+        ("Dùng trên 80% hạn mức", "Utilization", rows.Utilization > 0.8, PALETTE.risk),
+        ("Thanh toán dưới mức tối thiểu", "PaymentRatio", rows.PaymentRatio < 1, PALETTE.risk),
     ]
     items: list[str] = []
     for label, field, mask, color in indicators:
@@ -229,7 +229,7 @@ def show_behavior_signals(rows: pd.DataFrame) -> None:
                 f'<div class="row-head"><span>{escape(label)}</span>'
                 f"<strong>{percent(rate)}</strong></div>"
                 f'<div class="row-track"><div class="row-fill" style="width:{rate * 100:.1f}%;background:{color}"></div></div>'
-                f'<div style="font-size:12px;color:#5a7184;margin-top:2px">{number(count)} / {number(valid)} khách hàng</div>'
+                f'<div style="font-size:12px;color:var(--text-muted);margin-top:2px">{number(count)} / {number(valid)} khách hàng</div>'
                 f"</div>"
             )
         else:
@@ -328,7 +328,7 @@ with trend_col:
             margin=dict(t=10, b=0, l=0, r=10),
             plot_bgcolor="rgba(0,0,0,0)",
             paper_bgcolor="rgba(0,0,0,0)",
-            yaxis=dict(gridcolor="#edf2f7"),
+            yaxis=dict(gridcolor=PALETTE.grid),
         )
         fig.update_xaxes(type="category")
         st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
@@ -340,9 +340,9 @@ with trend_col:
         else:
             fraction = float(curve.loc[curve["% chi tiêu"] >= 80, "% khách hàng"].iloc[0])
             st.write(f"**Top {number(fraction, 1)}% khách hàng** chi tiêu nhiều nhất đã tạo ra **80% tổng doanh số**.")
-            fig = px.area(curve, x="% khách hàng", y="% chi tiêu", color_discrete_sequence=["#087F76"])
-            fig.add_hline(y=80, line_dash="dot", line_color="#64748B")
-            fig.add_vline(x=fraction, line_dash="dot", line_color="#64748B")
+            fig = px.area(curve, x="% khách hàng", y="% chi tiêu", color_discrete_sequence=[PALETTE.teal])
+            fig.add_hline(y=80, line_dash="dot", line_color=PALETTE.text_muted)
+            fig.add_vline(x=fraction, line_dash="dot", line_color=PALETTE.text_muted)
             fig.add_annotation(
                 x=fraction,
                 y=80,
@@ -351,16 +351,16 @@ with trend_col:
                 arrowhead=2,
                 ax=45,
                 ay=25,
-                bgcolor="#ffffff",
-                bordercolor="#087F76",
-                font=dict(size=12, color="#0f2940"),
+                bgcolor=PALETTE.bg_surface,
+                bordercolor=PALETTE.teal,
+                font=dict(size=12, color=PALETTE.text_primary),
             )
             fig.update_layout(
                 height=240,
                 margin=dict(t=8, b=0, l=0, r=10),
                 plot_bgcolor="rgba(0,0,0,0)",
                 paper_bgcolor="rgba(0,0,0,0)",
-                yaxis=dict(gridcolor="#edf2f7", tickvals=[0, 20, 40, 60, 80, 100]),
+                yaxis=dict(gridcolor=PALETTE.grid, tickvals=[0, 20, 40, 60, 80, 100]),
             )
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
         st.caption("Khi lưu thêm kỳ mới ở mục Phân tích mới, biểu đồ sẽ tự chuyển sang theo dõi xu hướng qua các tháng.")
