@@ -20,12 +20,10 @@ Usage:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional
 
+import joblib
 import numpy as np
 import pandas as pd
-import joblib
-
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.cluster import KMeans
 from sklearn.impute import KNNImputer
@@ -47,8 +45,8 @@ class CreditPreprocessor(BaseEstimator, TransformerMixin):
     def __init__(
         self,
         id_col: str = "CUST_ID",
-        winsor_cols: Optional[List[str]] = None,
-        log_cols: Optional[List[str]] = None,
+        winsor_cols: list[str] | None = None,
+        log_cols: list[str] | None = None,
         random_state: int = 42,
     ):
         self.id_col = id_col
@@ -64,20 +62,20 @@ class CreditPreprocessor(BaseEstimator, TransformerMixin):
         ]
 
         # Learned artifacts (populated during fit)
-        self._knn_imputer: Optional[KNNImputer] = None
-        self._winsor_bounds: Dict[str, tuple] = {}
-        self._purchase_per_trx_p99: Optional[float] = None
-        self._features_to_drop: List[str] = []
-        self._feature_names_: List[str] = []
-        self._scaler: Optional[StandardScaler] = None
-        self._credit_limit_median_: Optional[float] = None
+        self._knn_imputer: KNNImputer | None = None
+        self._winsor_bounds: dict[str, tuple] = {}
+        self._purchase_per_trx_p99: float | None = None
+        self._features_to_drop: list[str] = []
+        self._feature_names_: list[str] = []
+        self._scaler: StandardScaler | None = None
+        self._credit_limit_median_: float | None = None
 
     @property
-    def feature_names_(self) -> List[str]:
+    def feature_names_(self) -> list[str]:
         """Return final feature names after preprocessing."""
         return list(self._feature_names_)
 
-    def fit(self, X: pd.DataFrame, y=None):
+    def fit(self, X: pd.DataFrame, y: object = None) -> CreditPreprocessor:
         """Learn preprocessing parameters from training data."""
         df = self._prep_df(X, fit_mode=True)
         self._scaler = StandardScaler()
@@ -146,7 +144,11 @@ class CreditPreprocessor(BaseEstimator, TransformerMixin):
         if "CREDIT_LIMIT" in df.columns and df["CREDIT_LIMIT"].isna().any():
             if fit_mode:
                 self._credit_limit_median_ = float(df["CREDIT_LIMIT"].median())
-            median_val = self._credit_limit_median_ if self._credit_limit_median_ is not None else float(df["CREDIT_LIMIT"].median())
+            median_val = (
+                self._credit_limit_median_
+                if self._credit_limit_median_ is not None
+                else float(df["CREDIT_LIMIT"].median())
+            )
             df["CREDIT_LIMIT"] = df["CREDIT_LIMIT"].fillna(median_val)
 
         # --- Winsorization (1%-99% quantiles from train) ---
@@ -201,7 +203,11 @@ class CreditPreprocessor(BaseEstimator, TransformerMixin):
             )
             if fit_mode:
                 self._purchase_per_trx_p99 = float(pd.Series(pptrx).quantile(0.99))
-            cap = self._purchase_per_trx_p99 if self._purchase_per_trx_p99 is not None else float(pd.Series(pptrx).quantile(0.99))
+            cap = (
+                self._purchase_per_trx_p99
+                if self._purchase_per_trx_p99 is not None
+                else float(pd.Series(pptrx).quantile(0.99))
+            )
             df["PURCHASE_PER_TRX"] = np.clip(pptrx, 0, cap)
 
         # BALANCE_GROWTH_RATE (kept for consistency, will be dropped later)
@@ -229,10 +235,11 @@ class CreditPreprocessor(BaseEstimator, TransformerMixin):
 
         # --- Feature Selection (drop redundant features) ---
         if fit_mode:
-            features_to_drop: List[str] = []
+            features_to_drop: list[str] = []
 
             # Redundant purchases (total vs components)
-            if "PURCHASES" in df.columns and all(c in df.columns for c in ["ONEOFF_PURCHASES", "INSTALLMENTS_PURCHASES"]):
+            has_parts = all(c in df.columns for c in ["ONEOFF_PURCHASES", "INSTALLMENTS_PURCHASES"])
+            if "PURCHASES" in df.columns and has_parts:
                 features_to_drop.append("PURCHASES")
 
             # Marketing-related redundant features
@@ -257,11 +264,13 @@ class CreditPreprocessor(BaseEstimator, TransformerMixin):
                 features_to_drop.append("MINIMUM_PAYMENTS")
 
             # Keep only existing and unique features
-            seen = set()
-            self._features_to_drop = [
-                c for c in features_to_drop 
-                if (c in df.columns) and not (c in seen or seen.add(c))
-            ]
+            seen: set[str] = set()
+            unique_drops: list[str] = []
+            for col in features_to_drop:
+                if col in df.columns and col not in seen:
+                    seen.add(col)
+                    unique_drops.append(col)
+            self._features_to_drop = unique_drops
 
         # Apply feature drop
         drop_cols = [c for c in self._features_to_drop if c in df.columns]
@@ -290,7 +299,7 @@ class SegmentationModel:
     random_state: int = 42
     n_init: int = 50
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self.preprocessor = CreditPreprocessor(random_state=self.random_state)
         self.kmeans = KMeans(
             n_clusters=self.k,
@@ -299,9 +308,9 @@ class SegmentationModel:
             max_iter=300,
             random_state=self.random_state,
         )
-        self.cluster_names: Optional[Dict[int, str]] = None
+        self.cluster_names: dict[int, str] | None = None
 
-    def fit(self, df_raw: pd.DataFrame) -> "SegmentationModel":
+    def fit(self, df_raw: pd.DataFrame) -> SegmentationModel:
         """
         Fit preprocessing pipeline and KMeans model on raw data.
         
@@ -328,7 +337,7 @@ class SegmentationModel:
         X = self.preprocessor.transform(df_raw)
         return self.kmeans.predict(X)
 
-    def get_cluster_names(self) -> Dict[int, str]:
+    def get_cluster_names(self) -> dict[int, str]:
         """
         Return cluster names mapping.
         
@@ -349,7 +358,7 @@ class SegmentationModel:
         joblib.dump(self, path)
 
     @staticmethod
-    def load(path: str) -> "SegmentationModel":
+    def load(path: str) -> SegmentationModel:
         """
         Load model from disk.
         

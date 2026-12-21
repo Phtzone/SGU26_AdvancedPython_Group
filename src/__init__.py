@@ -1,0 +1,1 @@
+"""CreditSeg Analytics core package."""

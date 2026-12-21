@@ -1,3 +1,7 @@
+"""CSV schema and domain validation for credit card customer snapshots."""
+
+from __future__ import annotations
+
 import csv
 import io
 
@@ -6,18 +10,20 @@ import pandas as pd
 
 from src.models import Quality, ValidationError
 
-COLUMNS = """CUST_ID BALANCE BALANCE_FREQUENCY PURCHASES ONEOFF_PURCHASES
+COLUMNS: list[str] = """CUST_ID BALANCE BALANCE_FREQUENCY PURCHASES ONEOFF_PURCHASES
 INSTALLMENTS_PURCHASES CASH_ADVANCE PURCHASES_FREQUENCY ONEOFF_PURCHASES_FREQUENCY
 PURCHASES_INSTALLMENTS_FREQUENCY CASH_ADVANCE_FREQUENCY CASH_ADVANCE_TRX PURCHASES_TRX
 CREDIT_LIMIT PAYMENTS MINIMUM_PAYMENTS PRC_FULL_PAYMENT TENURE""".split()
 
 
 class DataValidator:
+    """Validate raw UTF-8 CSV bytes against the 18-column credit card schema."""
+
     def read(self, content: bytes) -> tuple[pd.DataFrame, Quality]:
         try:
             reader = csv.reader(io.StringIO(content.decode("utf-8-sig"), newline=""), strict=True)
             header = next(reader, [])
-            rows = []
+            rows: list[list[str]] = []
             for row in reader:
                 if not row:
                     continue
@@ -41,7 +47,7 @@ class DataValidator:
         if ids.eq("").any() or duplicates:
             raise ValidationError(f"CUST_ID có {ids.eq('').sum()} mã trống, {duplicates} mã trùng.")
         frame["CUST_ID"] = ids
-        warnings = []
+        warnings: list[str] = []
         for column in COLUMNS[1:]:
             raw = frame[column].str.strip()
             values = pd.to_numeric(raw, errors="coerce")
@@ -60,9 +66,10 @@ class DataValidator:
                 else:
                     invalid |= values.gt(1)
             if invalid.any():
-                raise ValidationError(f"{column} sai kiểu hoặc ngoài miền tại dòng {invalid.idxmax() + 2}.")
+                first_bad = int(invalid.idxmax()) + 2
+                raise ValidationError(f"{column} sai kiểu hoặc ngoài miền tại dòng {first_bad}.")
             frame[column] = values
-        over = (frame.BALANCE > frame.CREDIT_LIMIT).sum()
+        over = int((frame.BALANCE > frame.CREDIT_LIMIT).sum())
         if over:
             warnings.append(f"{over} dòng có dư nợ vượt hạn mức.")
         return frame, Quality(int(frame.isna().sum().sum()), duplicates, warnings)

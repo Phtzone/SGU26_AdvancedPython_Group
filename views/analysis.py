@@ -55,8 +55,12 @@ except ValidationError as error:
     st.stop()
 quality.source = "Mô phỏng" if demo else ("CSV tải lên" if choice == "Tải lên" else "Mẫu gốc")
 st.subheader("Chất lượng dữ liệu")
-for col, label, number in zip(st.columns(3), ["Khách hàng", "Ô cần điền khi dự đoán", "Mã trùng"],
-                              [len(frame), quality.missing, quality.duplicates]):
+for col, label, number in zip(
+    st.columns(3),
+    ["Khách hàng", "Ô cần điền khi dự đoán", "Mã trùng"],
+    [len(frame), quality.missing, quality.duplicates],
+    strict=True,
+):
     col.metric(label, f"{number:,}")
 for warning in quality.warnings:
     st.warning(warning)
@@ -82,6 +86,7 @@ if "preview" in state and state.preview[0] == signature:
     result = state.preview[1]
     if not state.saved and st.button("Lưu vào lịch sử"):
         state.saved = repository().save(result)
+        state.study_id = state.saved
         logger.info("Đã lưu #%s", state.saved)
         st.rerun()
     if state.saved:

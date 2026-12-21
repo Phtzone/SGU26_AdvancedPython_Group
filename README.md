@@ -2,6 +2,8 @@
 
 Đồ án môn Python nâng cao về phân khúc khách hàng thẻ tín dụng và theo dõi chuyển nhóm qua nhiều kỳ. Ứng dụng Streamlit chạy trên máy cá nhân, lưu lịch sử bằng SQLite.
 
+**Nghiên cứu mua lại** · [Notebook đã chạy](notebooks/01_chien_luoc_mua_lai.ipynb) và [thiết kế thử nghiệm](docs/chien-luoc-mua-lai.md). Notebook, báo cáo và tệp xuất cùng dùng `src/services/repurchase.py`.
+
 ## Chạy ứng dụng
 
 Từ thư mục gốc trên Windows, dùng Python 3.12 và PowerShell. Với môi trường đã cài sẵn, chỉ cần chạy lệnh cuối.
@@ -17,20 +19,26 @@ Mở [CreditSeg trên máy](http://127.0.0.1:8501). Mô hình trong `artifacts/`
 
 ## Trình diễn
 
-1. Trong **Phân tích mới**, chọn dữ liệu mẫu, giữ tháng 01/2026, bấm **Phân tích** rồi **Lưu vào lịch sử**.
-2. Lặp lại với **Mô phỏng · 2026-02**. Script trên cũng tạo kỳ 03/2026. Các tháng minh họa do nhóm gán cho dữ liệu.
-3. Mở **So sánh hai kỳ**, lọc **Chuyển nhóm** rồi tra mã `C10039` trong **Hồ sơ khách hàng**.
-4. Xem **Phân tích chuyên sâu** để đối chiếu trung vị, tỷ trọng chi tiêu, biểu đồ radar, phân phối, Pareto, tương quan và PCA.
-5. Mở **Chiến lược Marketing**, chọn kỳ, xem điều kiện áp dụng và thử lưu bộ ngưỡng mới. Chọn lại V0 để dùng ngưỡng mặc định. Lưu thêm kỳ tháng 3 để xét luật giảm chi tiêu trong hai tháng liên tiếp.
-6. Trong **Trung tâm báo cáo**, chọn kỳ và phiên bản luật. CSV chứa bảng đang xem. Chọn **Tạo báo cáo Excel** rồi **Tải Excel** để nhận tất cả bảng, gồm điểm hành vi và danh sách đề xuất.
-7. Mở lại **Lịch sử** sau khi khởi động lại. Dữ liệu và nhật ký nằm trong `database/`, Git bỏ qua thư mục này và `data/demo/`.
+Ứng dụng tổ chức thanh điều hướng thành hai nhóm rõ ràng:
+
+- **Hệ thống phân khúc:**
+  1. **Tổng quan hệ thống** hiển thị đóng góp chi tiêu theo phân khúc, KPI hành vi, xu hướng đa kỳ (hoặc đường cong Pareto) và đề xuất thử nghiệm ưu tiên.
+  2. **Phân tích mới** cho phép nhập CSV 18 cột hoặc chọn kỳ mô phỏng (`2026-02`, `2026-03`), kiểm tra chất lượng dữ liệu, chạy phân cụm K-Means và lưu vào SQLite.
+  3. **So sánh hai kỳ** đối chiếu tỷ trọng, biểu đồ dòng chảy Sankey, ma trận chuyển nhóm 4×4 và các luồng thay đổi nổi bật.
+  4. **Hồ sơ khách hàng** tra cứu lịch sử từng mã (ví dụ `C10039`), 3 thang điểm hành vi và đề xuất cá nhân hóa.
+  5. **Chiến dịch & Bộ luật** quản lý các luật R01–R08, tùy chỉnh ngưỡng lưu phiên bản (`V0`, `V1`, …) và tải danh sách mục tiêu.
+  6. **Phân tích chuyên sâu**, **Lịch sử phân tích** và **Trung tâm báo cáo** hỗ trợ Radar/Boxplot/Pareto/PCA, quản lý các kỳ đã lưu và xuất CSV/Excel tổng hợp.
+- **Chuyên đề — Nghiên cứu mua lại:** gộp 3 tab (*Phễu sàng lọc*, *Phân tích đối tượng*, *Kế hoạch thử nghiệm & Xuất file*) theo dõi 8.950 hồ sơ → 665 người mua một lần → 318 mã cần xác minh (tra `C15508` để xem trường hợp lệch tổng mua).
+- Dữ liệu và nhật ký lưu trong `database/`. Git bỏ qua thư mục này và `data/demo/`.
 
 Dữ liệu tự tải lên cần đúng 18 cột của [CSV mẫu](data/raw/CC%20GENERAL.csv), mã khách hàng duy nhất và mã hóa UTF-8. Có thể để trống `MINIMUM_PAYMENTS` và `CREDIT_LIMIT`. Mô hình điền các giá trị này khi dự đoán. Bảng kết quả giữ các ô trống ban đầu.
 
-## Kiểm thử
+## Kiểm thử & Chất lượng mã nguồn
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m ruff check src tests views app.py
+.\.venv\Scripts\python.exe -m mypy src
 .\.venv\Scripts\python.exe -m pytest -q --cov=src --cov-fail-under=85
 ```
 

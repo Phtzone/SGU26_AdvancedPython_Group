@@ -2,7 +2,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.services.behavior import BehaviorMetrics, CustomerScoringService, FEATURES, SegmentProfiler
+from src.services.behavior import FEATURES, BehaviorMetrics, CustomerScoringService, SegmentProfiler
 from src.ui import COLORS, GROUPS, formulas, repository, select_run
 
 st.title("Phân tích chuyên sâu")
@@ -11,8 +11,8 @@ result = db.load(select_run(db.list_runs()))
 data = BehaviorMetrics.compute(result.rows)
 profile = SegmentProfiler.profile(data)
 st.subheader("Hồ sơ phân khúc")
-st.caption("Các chỉ số hành vi là trung vị theo nhóm. Đóng góp chi tiêu tính trên tổng giá trị mua sắm của kỳ.")
-st.dataframe(profile.round(4), hide_index=True, use_container_width=True)
+st.caption("Các chỉ số hành vi là mức trung vị theo từng nhóm. Đóng góp chi tiêu tính trên tổng doanh số của kỳ.")
+st.dataframe(profile.round(2), hide_index=True, use_container_width=True, column_config={"Cluster": None})
 formulas()
 overview, distribution, projection = st.tabs(["Hành vi", "Phân phối và Pareto", "Tương quan và PCA"])
 with overview:
@@ -28,8 +28,10 @@ with overview:
     st.plotly_chart(radar, use_container_width=True)
     st.caption("Vị trí trung vị của mỗi nhóm trong phân phối tham chiếu. Ô trống biểu thị thiếu dữ liệu.")
     scores = CustomerScoringService.score(data)
-    st.subheader("Điểm trung vị theo nhóm")
-    st.dataframe(scores.groupby(data.Cluster).median().round(2), use_container_width=True)
+    st.subheader("Điểm trung vị theo nhóm (thang 0 – 100)")
+    score_summary = scores.groupby(data.Cluster).median().round(1)
+    score_summary.insert(0, "Phân khúc", score_summary.index.map(dict(enumerate(GROUPS))))
+    st.dataframe(score_summary, hide_index=True, use_container_width=True)
 
 with distribution:
     metric = st.selectbox("Chỉ số phân phối", FEATURES)
@@ -61,5 +63,5 @@ with projection:
         st.subheader(f"PCA · Hai thành phần giải thích {variance:.1%} phương sai")
         st.caption("Phép chiếu chỉ để minh họa. Các chỉ số dùng log1p, điền trung vị và chuẩn hóa trong kỳ.")
         st.plotly_chart(px.scatter(frame, x="PC1", y="PC2", color="Nhóm", hover_name="CUST_ID",
-                                   opacity=.55, color_discrete_map=dict(zip(GROUPS, COLORS))),
+                                   opacity=.55, color_discrete_map=dict(zip(GROUPS, COLORS, strict=True))),
                         use_container_width=True)

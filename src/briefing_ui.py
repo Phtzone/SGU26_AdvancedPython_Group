@@ -1,22 +1,19 @@
+"""Executive summary widgets derived directly from the RuleRegistry."""
+
+from __future__ import annotations
+
 from html import escape
 
+import pandas as pd
 import streamlit as st
 
 from src.services.briefing import campaign_brief, number, percent, spending_summary
+from src.services.campaigns import DEFAULT_REGISTRY
 
-GOALS = {
-    "R01": "Giữ chân khách giảm chi tiêu",
-    "R02": "Khuyến khích mua sắm trở lại",
-    "R03": "Hỗ trợ theo dõi hạn mức",
-    "R04": "Kiểm tra nhu cầu nhắc thanh toán",
-    "R05": "Giới thiệu đối tác trả góp",
-    "R06": "Giải thích chi phí ứng tiền",
-    "R07": "Duy trì khách hàng thân thiết",
-    "R08": "Tìm hiểu lý do giảm mua sắm",
-}
+GOALS: dict[str, str] = DEFAULT_REGISTRY.goals()
 
 
-def report_style():
+def report_style() -> None:
     st.html("""
     <style>
     [data-testid="stMainBlockContainer"] {padding-top:4rem}
@@ -42,47 +39,61 @@ def report_style():
     """)
 
 
-def contribution_chart(profile, group):
+def contribution_chart(profile: pd.DataFrame, group: int | None) -> None:
     headline, detail = spending_summary(profile, group)
-    st.html(f'<div class="report-finding">{headline}</div><div class="report-detail">{detail}</div>')
-    rows = []
+    st.html(
+        f'<div class="bank-section-tag">CƠ CẤU DANH MỤC &amp; TẬP TRUNG DOANH SỐ</div>'
+        f'<div class="report-finding">{escape(headline)}</div>'
+        f'<div class="report-detail">{escape(detail)}</div>'
+    )
+    rows: list[str] = []
     for _, row in profile.sort_values("Đóng góp chi tiêu (%)", ascending=False).iterrows():
         style = ' class="focus"' if row.Cluster == group else ""
-        cells = [f'<td>{escape(row["Nhóm"])}</td>']
-        for field, color in [("Tỷ trọng (%)", "#4778ad"), ("Đóng góp chi tiêu (%)", "#087f76")]:
+        cells = [f"<td>{escape(str(row['Nhóm']))}</td>"]
+        for field, color in [("Tỷ trọng (%)", "#3869B1"), ("Đóng góp chi tiêu (%)", "#087F76")]:
             value = row[field]
             if value != value:
                 cells.append("<td>—</td>")
                 continue
-            cells.append(f'<td>{number(value, 1)}%<div class="track" aria-hidden="true">'
-                         f'<div style="width:{value}%;background:{color}"></div></div></td>')
-        rows.append(f'<tr{style}>' + "".join(cells) + "</tr>")
-    st.html('<table class="report-table" aria-label="Tỷ trọng toàn kỳ theo nhóm">'
-            '<thead><tr><th>Nhóm khách hàng</th><th>% khách hàng</th><th>% chi tiêu</th></tr></thead>'
-            '<tbody>' + "".join(rows) + '</tbody></table>')
+            cells.append(
+                f'<td>{number(value, 1)}%<div class="track" aria-hidden="true">'
+                f'<div style="width:{value}%;background:{color}"></div></div></td>'
+            )
+        rows.append(f"<tr{style}>" + "".join(cells) + "</tr>")
+    st.html(
+        '<table class="report-table" aria-label="Tỷ trọng toàn kỳ theo nhóm">'
+        "<thead><tr><th>Phân khúc khách hàng</th><th>Tỷ trọng KH</th><th>Đóng góp chi tiêu</th></tr></thead>"
+        "<tbody>" + "".join(rows) + "</tbody></table>"
+    )
 
 
-def decision_panel(scope, matches, code):
+def decision_panel(scope: pd.DataFrame, matches: pd.DataFrame, code: str) -> None:
     brief = campaign_brief(scope, matches, code)
     if brief is None:
         st.info("Chưa có khách hàng được ưu tiên cho chiến dịch này.")
         return
-    st.html(f"""
+    st.html(
+        f"""
     <section class="decision">
       <div class="label">Đề xuất thử nghiệm · {escape(brief.title)}</div>
       <strong>{escape(brief.audience)}</strong>
       {escape(brief.evidence)}
       <div class="step"><span>Thử làm gì?</span>{escape(brief.action)}</div>
       <div class="step"><span>Đo kết quả bằng gì?</span>{escape(brief.measurement)}.</div>
-    </section>""")
+    </section>"""
+    )
 
 
-def campaign_order(matches):
-    return (matches.loc[matches["Ưu tiên"]].groupby("Luật", sort=False)
-            .size().sort_values(ascending=False, kind="stable"))
+def campaign_order(matches: pd.DataFrame) -> pd.Series:
+    return (
+        matches.loc[matches["Ưu tiên"]]
+        .groupby("Luật", sort=False)
+        .size()
+        .sort_values(ascending=False, kind="stable")
+    )
 
 
-def experiment_notes(scope, matches, code):
+def experiment_notes(scope: pd.DataFrame, matches: pd.DataFrame, code: str) -> None:
     brief = campaign_brief(scope, matches, code)
     if brief is None:
         return
@@ -90,13 +101,17 @@ def experiment_notes(scope, matches, code):
     st.write(f"**Điều kiện chọn** · {rule['Điều kiện']}.")
     if code == "R04":
         st.write("Số tiền tổng hợp trong tệp chưa đủ để kết luận khách hàng đã trễ hạn.")
-    st.write(f"Trong {number(len(scope))} khách hàng đang xem, {number(brief.priority_count)} người "
-             f"({percent(brief.priority_count / len(scope))}) được ưu tiên cho chiến dịch này. "
-             "Đề xuất tập trung vào phân khúc có nhiều người được ưu tiên nhất.")
+    st.write(
+        f"Trong {number(len(scope))} khách hàng đang xem, {number(brief.priority_count)} người "
+        f"({percent(brief.priority_count / len(scope))}) được ưu tiên cho chiến dịch này. "
+        "Đề xuất tập trung vào phân khúc có nhiều người được ưu tiên nhất."
+    )
     if brief.count < 2:
         st.info("Chưa đủ người để chia thành hai nhóm thử nghiệm.")
     else:
-        st.write("**Cách kiểm chứng** · Chia ngẫu nhiên đối tượng thành hai nhóm. Một nhóm nhận "
-                 "thông điệp thử nghiệm, nhóm kia tiếp tục cách chăm sóc hiện tại. "
-                 "Đo cùng chỉ số trong cùng khoảng thời gian và so sánh hai nhóm.")
+        st.write(
+            "**Cách kiểm chứng** · Chia ngẫu nhiên đối tượng thành hai nhóm. Một nhóm nhận "
+            "thông điệp thử nghiệm, nhóm kia tiếp tục cách chăm sóc hiện tại. "
+            "Đo cùng chỉ số trong cùng khoảng thời gian và so sánh hai nhóm."
+        )
     st.caption("Dữ liệu hiện có mô tả hành vi. Hiệu quả chiến dịch cần được đo sau thử nghiệm.")

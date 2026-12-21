@@ -10,34 +10,55 @@ Mỗi kỳ mô phỏng xáo trộn dòng, thay 447 mã và nhân một số ch�
 
 ```mermaid
 classDiagram
+    class CreditSegError
+    class ValidationError
+    class ComparisonError
+    class RepositoryError
+    class RunNotFoundError
+    CreditSegError <|-- ValidationError
+    CreditSegError <|-- ComparisonError
+    CreditSegError <|-- RepositoryError
+    RepositoryError <|-- RunNotFoundError
+
     class AnalysisRepository {
         <<abstract>>
         +save(analysis)
         +list_runs()
         +load(run_id)
         +delete(run_id)
+        +rule_versions()
+        +save_rules(thresholds)
+        +trend(version)
+        +customer(code)
     }
     class ReportExporter {
         <<abstract>>
         +export(tables) bytes
     }
     AnalysisRepository <|-- SQLiteAnalysisRepository
+    AnalysisRepository <|-- InMemoryAnalysisRepository
     ReportExporter <|-- CSVExporter
     ReportExporter <|-- ExcelExporter
-    CustomerService --> SQLiteAnalysisRepository
+    ExporterFactory ..> ReportExporter
+    CreditSegApplication --> AnalysisRepository
+    CreditSegApplication --> DataValidator
+    CreditSegApplication --> AnalysisService
+    CreditSegApplication --> ExporterFactory
+    CustomerService --> AnalysisRepository
     AnalysisService --> SegmentationModel
     SegmentationModel *-- CreditPreprocessor
     AnalysisService ..> Analysis
     Analysis *-- Quality
     DataValidator ..> Quality
-    SQLiteAnalysisRepository ..> Analysis
     ComparisonService ..> Analysis
     ComparisonService ..> Comparison
     TransitionAnalyzer ..> BehaviorMetrics
     CustomerScoringService ..> BehaviorMetrics
     StrategyRule <|-- ThresholdRule
+    ThresholdRule <|-- GrowthWithPaymentRule
     StrategyRule <|-- DeclineRule
-    RecommendationEngine --> StrategyRule
+    RuleRegistry o-- StrategyRule
+    RecommendationEngine --> RuleRegistry
 ```
 
 Các màn hình trong `views/` thu thập lựa chọn của người dùng. `DataValidator` đọc CSV dưới dạng chuỗi để giữ số 0 đầu mã, kiểm tra tên cột, ép kiểu số và từ chối dữ liệu sai miền bằng `ValidationError`. Mẫu có 313 ô thiếu thanh toán tối thiểu và một ô thiếu hạn mức. Bộ tiền xử lý dùng KNN và trung vị đã học để điền khi dự đoán. Ứng dụng báo riêng các dòng dư nợ vượt hạn mức và tần suất ứng tiền lớn hơn 1.

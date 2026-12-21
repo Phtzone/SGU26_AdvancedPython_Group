@@ -2,9 +2,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.briefing_ui import GOALS, decision_panel, experiment_notes, report_style
-from src.services.briefing import number, percent
 from src.services.behavior import GROUPS, SEGMENT_PLANS
-from src.services.campaigns import CampaignAnalyzer, RecommendationEngine, RULES, campaign_data, periods
+from src.services.briefing import number, percent
+from src.services.campaigns import RULES, CampaignAnalyzer, RecommendationEngine, campaign_data, periods
 from src.ui import COLORS, downloads, repository, rule_editor, rule_selector, select_run
 
 
@@ -34,23 +34,32 @@ def campaign_chart(summary):
 
 
 def audience_chart(audience):
-    counts = audience.Cluster.value_counts().sort_index()
-    figure = go.Figure(go.Pie(
-        labels=[f"C{i} · {GROUPS[i]}" for i in counts.index],
-        values=counts.values, marker_colors=[COLORS[i] for i in counts.index],
-        sort=False, hole=.68, textinfo="percent", textposition="inside",
-        hovertemplate="%{label}<br>%{value:,} khách hàng · %{percent}<extra></extra>",
-    ))
+    counts = audience.Cluster.value_counts().sort_values(ascending=True)
+    total = max(int(counts.sum()), 1)
+    figure = go.Figure(
+        go.Bar(
+            y=[GROUPS[i] for i in counts.index],
+            x=counts.values,
+            orientation="h",
+            marker_color=[COLORS[i] for i in counts.index],
+            text=[f"{int(v):,} ({100 * v / total:.1f}%)" for v in counts.values],
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate="%{y}<br>%{x:,} khách hàng<extra></extra>",
+        )
+    )
+    max_val = max(float(counts.max()), 1.0)
     figure.update_layout(
-        annotations=[dict(text=f"<b>{len(audience):,}</b>", font_size=22, showarrow=False)],
-        height=188, margin=dict(l=0, r=0, t=4, b=4), showlegend=False,
-        uniformtext=dict(minsize=11, mode="hide"),
+        height=230,
+        margin=dict(l=0, r=70, t=8, b=8),
+        showlegend=False,
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        xaxis=dict(range=[0, max_val * 1.32], visible=False, fixedrange=True),
+        yaxis=dict(fixedrange=True, tickfont=dict(size=12, color="#15344a")),
     )
     st.plotly_chart(figure, use_container_width=True, config={"displayModeBar": False})
-    for i, count in counts.items():
-        st.markdown(f'<div style="display:flex;gap:8px;align-items:center;font-size:14px">'
-                    f'<span style="color:{COLORS[i]}">●</span><span>{GROUPS[i]}</span>'
-                    f'<strong style="margin-left:auto">{count:,}</strong></div>', unsafe_allow_html=True)
+    st.caption(f"Tổng đối tượng ưu tiên: {len(audience):,} khách hàng (trục gốc bằng 0).")
 
 
 def segment_strategy(data, cluster):
@@ -64,7 +73,8 @@ def segment_strategy(data, cluster):
 
 
 report_style()
-st.title("Chiến lược Marketing")
+st.title("Cấu hình chiến dịch")
+st.caption("Các luật ở đây dùng cho phân tích mở rộng. Nghiên cứu mua lại luôn dùng ưu tiên mặc định V0.")
 db = repository()
 initial_run, initial_group, initial_code = st.session_state.get("marketing_context", (None, None, None))
 period_col, version_col, segment_col = st.columns([1.2, 1, 1.2])

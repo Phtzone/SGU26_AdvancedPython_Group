@@ -2,11 +2,11 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from src.models import CustomerStatus
 from src.services import ComparisonService
 from src.services.behavior import BehaviorMetrics, TransitionAnalyzer
 from src.services.campaigns import RecommendationEngine
-from src.ui import rule_selector
-from src.ui import COLORS, GROUPS, comparison_tables, downloads, repository, select_run
+from src.ui import COLORS, GROUPS, comparison_tables, downloads, repository, rule_selector, select_run
 
 st.title("So sánh hai kỳ")
 db = repository()
@@ -30,7 +30,16 @@ matrix = comparison.matrix
 counts = pairs.Status.value_counts()
 rate = comparison.switch_rate
 cols = st.columns(5)
-for col, label in zip(cols, ["Giữ nhóm", "Chuyển nhóm", "Mới", "Vắng ở kỳ sau"]):
+for col, label in zip(
+    cols,
+    [
+        CustomerStatus.RETAINED.value,
+        CustomerStatus.SWITCHED.value,
+        CustomerStatus.NEW.value,
+        CustomerStatus.ABSENT.value,
+    ],
+    strict=False,
+):
     col.metric(label, f"{counts.get(label, 0):,}")
 cols[-1].metric("Tỷ lệ chuyển", "—" if rate is None else f"{rate:.2f}%")
 st.caption(f"Tỷ lệ chuyển tính trên {matrix.values.sum():,} mã có mặt ở cả hai kỳ. "
@@ -46,7 +55,7 @@ if rate is not None:
     st.subheader("Dòng chuyển dịch từ A sang B")
     flow, heat = st.columns([3, 2])
     links = [(i, j + 4, int(matrix.loc[i, j])) for i in range(4) for j in range(4) if matrix.loc[i, j]]
-    source, target, value = zip(*links)
+    source, target, value = zip(*links, strict=True)
     labels = [f"{period} · {group}" for period in ("A", "B") for group in GROUPS]
     sankey = go.Sankey(node=dict(label=labels, color=COLORS * 2, pad=24),
                        link=dict(source=source, target=target, value=value))
@@ -62,7 +71,7 @@ if rate is not None:
                "trung vị thay đổi B − A. Ba thay đổi lớn nhất xếp theo trị tuyệt đối sau khi "
                "chia cho độ lệch chuẩn tham chiếu, hiển thị theo đơn vị gốc.")
     st.dataframe(flows.round(4), hide_index=True, use_container_width=True)
-    choices = [(int(i), int(j)) for i, j in zip(flows.A, flows.B)]
+    choices = [(int(i), int(j)) for i, j in zip(flows.A, flows.B, strict=True)]
     origin, target_group = st.selectbox("Luồng cần xem", choices,
         format_func=lambda pair: f"C{pair[0]} → C{pair[1]}")
     focus = pairs[(pairs.Cluster_A == origin) & (pairs.Cluster_B == target_group)]
@@ -71,14 +80,23 @@ if rate is not None:
     _, thresholds = rule_selector(db)
     data = BehaviorMetrics.compute(after.rows, before.rows).loc[focus.CUST_ID]
     matches = RecommendationEngine(thresholds).recommend(data)
-    st.caption("Đề xuất theo hai kỳ đã chọn. R08 cần ba kỳ và được xét tại trang Chiến lược Marketing.")
+    st.caption("Đề xuất theo hai kỳ đã chọn. R08 cần ba kỳ và được xét trong Cấu hình chiến dịch.")
     if matches.empty:
         st.info("Không có khách hàng phù hợp các luật trong luồng này.")
     else:
         st.dataframe(matches, hide_index=True, use_container_width=True)
 else:
     st.info("Hai kỳ không có khách hàng chung.")
-status = st.selectbox("Lọc khách hàng", ["Tất cả", "Chuyển nhóm", "Giữ nhóm", "Mới", "Vắng ở kỳ sau"])
+status = st.selectbox(
+    "Lọc khách hàng",
+    [
+        "Tất cả",
+        CustomerStatus.SWITCHED.value,
+        CustomerStatus.RETAINED.value,
+        CustomerStatus.NEW.value,
+        CustomerStatus.ABSENT.value,
+    ],
+)
 st.dataframe(pairs if status == "Tất cả" else pairs[pairs.Status == status],
              use_container_width=True, hide_index=True)
 downloads(comparison_tables(before, after, comparison), "comparison")

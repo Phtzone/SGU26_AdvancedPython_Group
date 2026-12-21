@@ -1,4 +1,5 @@
 from io import BytesIO
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -6,29 +7,54 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src.exporters import ExcelExporter
-from src.models import Analysis, Quality, SAMPLE
+from src.models import SAMPLE, Analysis, Quality
 from src.repositories import SQLiteAnalysisRepository
 from src.services.behavior import (
-    BehaviorMetrics, CustomerScoringService, InsightGenerator, SegmentProfiler, TransitionAnalyzer,
+    BehaviorMetrics,
+    CustomerScoringService,
+    InsightGenerator,
+    SegmentProfiler,
+    TransitionAnalyzer,
 )
+from src.services.briefing import campaign_brief
 from src.services.campaigns import (
-    DEFAULTS, RecommendationEngine, campaign_data, periods, strategy_tables,
+    DEFAULT_REGISTRY,
+    DEFAULTS,
+    RecommendationEngine,
+    RuleRegistry,
+    ThresholdRule,
+    campaign_data,
+    periods,
+    register_rule,
+    strategy_tables,
 )
 
 
-def sample():
+def sample() -> pd.DataFrame:
     rows = pd.read_csv(SAMPLE, nrows=12)
     rows["Cluster"] = np.arange(12) % 4
     rows["Persona"] = "Example"
     return rows
 
 
-def test_metrics_and_scores():
+def test_metrics_and_scores() -> None:
     rows = sample()
     rows.loc[0, ["CREDIT_LIMIT", "PURCHASES", "PURCHASES_TRX", "MINIMUM_PAYMENTS"]] = 0
     data = BehaviorMetrics.compute(rows)
-    assert data.iloc[0][["Utilization", "PaymentRatio", "CashRatio", "InstallmentShare",
-                        "AverageTransaction", "SpendingCapacity"]].isna().all()
+    assert (
+        data.iloc[0][
+            [
+                "Utilization",
+                "PaymentRatio",
+                "CashRatio",
+                "InstallmentShare",
+                "AverageTransaction",
+                "SpendingCapacity",
+            ]
+        ]
+        .isna()
+        .all()
+    )
     scores = CustomerScoringService.score(data)
     assert pd.isna(scores.iloc[0]["Thanh toán"])
     assert scores.stack().between(0, 100).all()
@@ -37,19 +63,29 @@ def test_metrics_and_scores():
     assert SegmentProfiler.pareto(data).iloc[-1, 1] == pytest.approx(100)
     assert SegmentProfiler.pareto(data.iloc[:1]).empty
     assert SegmentProfiler.projection(data.iloc[:1]) is None
-    assert SegmentProfiler.projection(data)[0].shape == (12, 4)
+    projection = SegmentProfiler.projection(data)
+    assert projection is not None and projection[0].shape == (12, 4)
+    bands = SegmentProfiler.utilization_bands(data)
+    assert len(bands) == 4 and bands["Số KH"].sum() == int(data["Utilization"].notna().sum())
+    assert SegmentProfiler.utilization_bands(data.iloc[:1])["Số KH"].sum() == 0
+    ledger = SegmentProfiler.financial_ledger(data)
+    assert ledger.iloc[-1]["Phân khúc"] == "Tổng danh mục"
+    assert ledger.iloc[-1]["Số KH"] == len(data)
 
 
-@pytest.mark.parametrize("code,field,limit,match", [
-    ("R01", "Growth_PURCHASES", -.3, -.31),
-    ("R02", "PURCHASES_FREQUENCY", .2, .19),
-    ("R03", "Utilization", .8, .81),
-    ("R04", "PaymentRatio", 1, .99),
-    ("R05", "InstallmentShare", .7, .71),
-    ("R06", "Growth_CASH_ADVANCE", .5, .51),
-    ("R07", "Growth_PURCHASES", .3, .31),
-])
-def test_trigger(code, field, limit, match):
+@pytest.mark.parametrize(
+    "code,field,limit,match",
+    [
+        ("R01", "Growth_PURCHASES", -0.3, -0.31),
+        ("R02", "PURCHASES_FREQUENCY", 0.2, 0.19),
+        ("R03", "Utilization", 0.8, 0.81),
+        ("R04", "PaymentRatio", 1, 0.99),
+        ("R05", "InstallmentShare", 0.7, 0.71),
+        ("R06", "Growth_CASH_ADVANCE", 0.5, 0.51),
+        ("R07", "Growth_PURCHASES", 0.3, 0.31),
+    ],
+)
+def test_trigger(code: str, field: str, limit: float, match: float) -> None:
     data = BehaviorMetrics.compute(sample().iloc[:1])
     data["Cluster"] = int(code == "R02")
     data["Prior_PAYMENTS"] = data.PAYMENTS
@@ -64,7 +100,39 @@ def test_trigger(code, field, limit, match):
         assert code not in set(engine.recommend(data)["Luật"])
 
 
-def test_priority_and_missing_history(tmp_path):
+def test_rule_registry_extensibility() -> None:
+    registry = RuleRegistry()
+    custom = ThresholdRule(
+        code="R99",
+        title="Ưu đãi thử nghiệm",
+        goal="Thử nghiệm luật mới",
+        field="Utilization",
+        reason="Sử dụng hạn mức",
+        operator=">",
+        default=50,
+        action="Gửi thông báo tùy chỉnh.",
+        kpi="Tỷ lệ mở",
+        observation_template="Khách dùng {typical} hạn mức",
+    )
+    register_rule(registry)(custom)
+    assert registry.by_code("R99") == custom
+    assert registry.defaults() == {"R99": 50}
+    assert registry.goals() == {"R99": "Thử nghiệm luật mới"}
+    with pytest.raises(ValueError):
+        registry.register(custom)
+    with pytest.raises(KeyError):
+        registry.by_code("MISSING")
+
+    data = BehaviorMetrics.compute(sample().iloc[:2])
+    data["Utilization"] = [0.6, 0.2]
+    matches = RecommendationEngine(rules=registry.all()).recommend(data)
+    assert matches["Luật"].tolist() == ["R99"]
+    brief = campaign_brief(data, matches, "R99", registry=registry)
+    assert brief is not None and "60,0%" in brief.evidence
+    assert DEFAULT_REGISTRY.by_code("R07").code == "R07"
+
+
+def test_priority_and_missing_history(tmp_path: Path) -> None:
     db = SQLiteAnalysisRepository(tmp_path / "history.db")
     rows = sample()
     rows["MINIMUM_PAYMENTS"] = 100
@@ -87,7 +155,7 @@ def test_priority_and_missing_history(tmp_path):
     assert workbook["Chiến dịch"]["Ưu tiên"].sum() == len(rows)
 
 
-def test_transitions():
+def test_transitions() -> None:
     a = sample()
     b = a.copy()
     b.loc[0, "Cluster"] = 1
@@ -101,7 +169,7 @@ def test_transitions():
     assert TransitionAnalyzer.flows(a, b.assign(CUST_ID="X" + b.CUST_ID)).empty
 
 
-def test_strategy_views(tmp_path, monkeypatch):
+def test_strategy_views(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "ui.db"
     monkeypatch.setenv("CREDITSEG_DB", str(path))
     db = SQLiteAnalysisRepository(path)

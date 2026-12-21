@@ -4,7 +4,7 @@ import streamlit as st
 
 from src.models import METRICS
 from src.services import CustomerService
-from src.services.behavior import CustomerScoringService, InsightGenerator, RATIOS
+from src.services.behavior import RATIOS, CustomerScoringService, InsightGenerator
 from src.services.campaigns import RecommendationEngine, campaign_data, periods
 from src.ui import GROUPS, formulas, repository, rule_selector
 
@@ -26,7 +26,7 @@ st.subheader(f"{latest.CUST_ID} · {GROUPS[latest.Cluster]}")
 current, previous, oldest = periods(db, int(latest.run))
 data = campaign_data(current, previous, oldest).loc[[latest.CUST_ID]]
 scores = CustomerScoringService.score(data).iloc[0]
-for col, (label, value) in zip(st.columns(3), scores.items()):
+for col, (label, value) in zip(st.columns(3), scores.items(), strict=True):
     col.metric(label, "—" if pd.isna(value) else f"{value:.1f} / 100")
 formulas()
 st.dataframe(data[[*RATIOS, "Growth_PURCHASES", "Growth_BALANCE"]].round(4), use_container_width=True)
